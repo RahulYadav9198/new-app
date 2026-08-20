@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Camera Permission Demo</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      background: #111827;
+      color: white;
+
+      display: flex;
+      justify-content: center;
+      align-items: center;
+
+      padding: 20px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 800px;
+      background: #1f2937;
+      padding: 25px;
+      border-radius: 16px;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    h1 {
+      text-align: center;
+      margin-top: 0;
+    }
+
+    .description {
+      text-align: center;
+      color: #9ca3af;
+      line-height: 1.6;
+    }
+
+    .status {
+      margin: 20px 0;
+      padding: 15px;
+      border-radius: 10px;
+      background: #374151;
+      text-align: center;
+    }
+
+    video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background: #000;
+      border-radius: 12px;
+      display: block;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 20px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 12px 20px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #startBtn {
+      background: #22c55e;
+      color: white;
+    }
+
+    #stopBtn {
+      background: #ef4444;
+      color: white;
+    }
+
+    #switchBtn {
+      background: #3b82f6;
+      color: white;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .permission {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 10px;
+      background: #111827;
+    }
+
+    .permission strong {
+      color: #60a5fa;
+    }
+
+    .note {
+      margin-top: 20px;
+      font-size: 14px;
+      color: #9ca3af;
+      line-height: 1.6;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="card">
+
+    <h1>📷 Camera Security Demo</h1>
+
+    <p class="description">
+      Educational demonstration of browser camera permissions.
+    </p>
+
+    <div class="status">
+      Status:
+      <strong id="cameraStatus">Camera stopped</strong>
+    </div>
+
+    <video
+      id="camera"
+      autoplay
+      playsinline
+      muted>
+    </video>
+
+    <div class="controls">
+
+      <button id="startBtn">
+        ▶ Start Camera
+      </button>
+
+      <button id="stopBtn" disabled>
+        ⏹ Stop Camera
+      </button>
+
+      <button id="switchBtn">
+        🔄 Switch Camera
+      </button>
+
+    </div>
+
+    <div class="permission">
+      🔐 Permission:
+      <strong id="permissionStatus">
+        Checking...
+      </strong>
+    </div>
+
+    <p class="note">
+      Your browser will ask for camera permission before the camera
+      can be accessed. This demo does not bypass browser permissions
+      or secretly access the camera.
+    </p>
+
+  </div>
+
+  <script>
+    const video = document.getElementById("camera");
+
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const switchBtn = document.getElementById("switchBtn");
+
+    const cameraStatus =
+      document.getElementById("cameraStatus");
+
+    const permissionStatus =
+      document.getElementById("permissionStatus");
+
+    let stream = null;
+
+    // "user" = front camera
+    // "environment" = rear camera
+    let facingMode = "user";
+
+
+    // ----------------------------------
+    // Check camera permission
+    // ----------------------------------
+
+    async function checkPermission() {
+
+      if (!navigator.permissions) {
+
+        permissionStatus.textContent =
+          "Permission API not supported";
+
+        return;
+      }
+
+      try {
+
+        const permission =
+          await navigator.permissions.query({
+            name: "camera"
+          });
+
+        updatePermission(permission.state);
+
+        permission.onchange = function () {
+          updatePermission(permission.state);
+        };
+
+      } catch (error) {
+
+        permissionStatus.textContent =
+          "Permission status unavailable";
+      }
+    }
+
+
+    function updatePermission(state) {
+
+      if (state === "granted") {
+
+        permissionStatus.textContent =
+          "Granted ✅";
+
+      } else if (state === "denied") {
+
+        permissionStatus.textContent =
+          "Denied ❌";
+
+      } else {
+
+        permissionStatus.textContent =
+          "Not requested yet";
+
+      }
+    }
+
+
+    // ----------------------------------
+    // Start camera
+    // ----------------------------------
+
+    async function startCamera() {
+
+      try {
+
+        // Stop any existing stream first
+        stopCamera(false);
+
+        cameraStatus.textContent =
+          "Requesting permission...";
+
+        const constraints = {
+
+          video: {
+            facingMode: {
+              ideal: facingMode
+            },
+
+            width: {
+              ideal: 1280
+            },
+
+            height: {
+              ideal: 720
+            }
+          },
+
+          audio: false
+        };
+
+
+        stream =
+          await navigator.mediaDevices
+            .getUserMedia(constraints);
+
+
+        video.srcObject = stream;
+
+        cameraStatus.textContent =
+          "Camera is live 🟢";
+
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+
+        await checkPermission();
+
+      } catch (error) {
+
+        console.error(error);
+
+        cameraStatus.textContent =
+          "Camera could not be started";
+
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+
+
+        if (error.name === "NotAllowedError") {
+
+          permissionStatus.textContent =
+            "Permission denied ❌";
+
+        } else if (error.name === "NotFoundError") {
+
+          permissionStatus.textContent =
+            "No camera found";
+
+        } else if (error.name === "NotReadableError") {
+
+          permissionStatus.textContent =
+            "Camera is already in use";
+
+        } else {
+
+          permissionStatus.textContent =
+            error.name || "Unknown error";
+        }
+      }
+    }
+
+
+    // ----------------------------------
+    // Stop camera
+    // ----------------------------------
+
+    function stopCamera(updateUI = true) {
+
+      if (stream) {
+
+        stream.getTracks().forEach(track => {
+          track.stop();
+        });
+
+        stream = null;
+      }
+
+      video.srcObject = null;
+
+      if (updateUI) {
+
+        cameraStatus.textContent =
+          "Camera stopped";
+
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+
+        checkPermission();
+      }
+    }
+
+
+    // ----------------------------------
+    // Switch camera
+    // ----------------------------------
+
+    async function switchCamera() {
+
+      if (!stream) {
+
+        // If camera isn't running,
+        // just change the next camera mode.
+
+        facingMode =
+          facingMode === "user"
+            ? "environment"
+            : "user";
+
+        cameraStatus.textContent =
+          facingMode === "user"
+            ? "Front camera selected"
+            : "Rear camera selected";
+
+        return;
+      }
+
+
+      facingMode =
+        facingMode === "user"
+          ? "environment"
+          : "user";
+
+      await startCamera();
+    }
+
+
+    // ----------------------------------
+    // Button events
+    // ----------------------------------
+
+    startBtn.addEventListener(
+      "click",
+      startCamera
+    );
+
+    stopBtn.addEventListener(
+      "click",
+      () => stopCamera(true)
+    );
+
+    switchBtn.addEventListener(
+      "click",
+      switchCamera
+    );
+
+
+    // ----------------------------------
+    // Browser support
+    // ----------------------------------
+
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+
+      cameraStatus.textContent =
+        "Camera API not supported";
+
+      startBtn.disabled = true;
+      switchBtn.disabled = true;
+
+    } else {
+
+      checkPermission();
+    }
+
+
+    // ----------------------------------
+    // Clean up when page closes
+    // ----------------------------------
+
+    window.addEventListener(
+      "beforeunload",
+      () => stopCamera(false)
+    );
+
+  </script>
+
+</body>
+</html>
